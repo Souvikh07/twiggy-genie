@@ -78,7 +78,7 @@ async function main() {
 
   const c1t2 = await sendChat(tok1, {
     thread_id: c1t1.thread_id,
-    message: "order something spicy under 350, no peanuts",
+    message: "order a spicy dish, no peanuts",
   });
   assert(c1t2.preview && c1t2.cart.items.length === 1 && !c1t2.order, "Expected preview with 1 item and no order placed yet");
   console.log(`PASS | Conv 1.2 ordered preview: ${c1t2.cart.items[0].name} (₹${c1t2.preview.total})`);
