@@ -9,7 +9,7 @@ const ANAPHORIC_EDIT_PATTERN =
   /\b(?:make\s+it|change\s+it|set\s+it|double\s+it|remove\s+it|delete\s+it|swap\s+it|increase\s+it|decrease\s+it|do\s+2|2\s+of\s+it|one\s+more\s+of\s+it)\b/i;
 
 const FOOD_SIGNAL_PATTERN =
-  /\b(?:veg|vegetarian|jain|egg|chicken|mutton|fish|prawn|paneer|biryani|dosa|idli|vada|upma|rice|noodle|noodles|manchurian|momos|chaat|samosa|roti|naan|dal|curry|masala|tikka|kebab|dessert|sweet|gulab|rasmalai|custard|brownie|chikki|thali|salad|bowl|soup|chinese|south\s+indian|north\s+indian|street\s+food|healthy|seafood|spicy|mild|sweet|teekha|under|below|within|rs|₹|inr|min|mins|minute|minutes|track|status|cancel|usual|order\s+\d+|for\s+two)\b/i;
+  /\b(?:veg|vegetarian|shakahari|jain|egg|anda|ande|chicken|mutton|fish|prawn|paneer|biryani|dosa|idli|vada|upma|rice|noodle|noodles|manchurian|momos|chaat|samosa|roti|naan|dal|curry|masala|tikka|kebab|dessert|sweet|gulab|rasmalai|custard|brownie|chikki|thali|salad|bowl|soup|chinese|south\s+indian|north\s+indian|street\s+food|healthy|seafood|spicy|teekha|chatpata|mild|meetha|bina|ke\s+andar|se\s+kam|under|below|within|rs|₹|inr|min|mins|minute|minutes|track|status|cancel|usual|order\s+\d+|for\s+two|bhej\s+do|mangwa|manga|do\s+plate)\b/i;
 
 export function analyzeAskOrAct(params: {
   userMessage: string;

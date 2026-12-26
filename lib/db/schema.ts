@@ -271,3 +271,51 @@ export const chatMessages = pgTable(
   },
   (table) => [index("chat_messages_thread_id_idx").on(table.threadId)]
 );
+
+export const groupOrders = pgTable(
+  "group_orders",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    shareCode: text("share_code").notNull(),
+    hostUserId: uuid("host_user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    restaurantId: text("restaurant_id").references(() => restaurants.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").notNull().default("OPEN"),
+    placedOrderId: text("placed_order_id").references(() => orders.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("group_orders_share_code_unique").on(table.shareCode),
+    index("group_orders_host_idx").on(table.hostUserId),
+  ]
+);
+
+export const groupOrderItems = pgTable(
+  "group_order_items",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    groupOrderId: uuid("group_order_id")
+      .notNull()
+      .references(() => groupOrders.id, { onDelete: "cascade" }),
+    participantName: text("participant_name").notNull(),
+    participantDiet: text("participant_diet").notNull().default("nonveg"),
+    participantAllergens: jsonb("participant_allergens")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
+    dishId: text("dish_id")
+      .notNull()
+      .references(() => dishes.id, { onDelete: "cascade" }),
+    quantity: integer("quantity").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("group_order_items_group_idx").on(table.groupOrderId),
+    check("group_order_items_qty_positive", sql`${table.quantity} > 0`),
+  ]
+);

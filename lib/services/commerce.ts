@@ -1592,3 +1592,70 @@ export async function cancelOrder(
 
   return trackOrder(userId, order.id, { now });
 }
+
+export interface UsualDishSummary {
+  dish_id: string;
+  name: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  order_count: number;
+  last_price: number;
+}
+
+export async function getUsualOrders(userId: string): Promise<UsualDishSummary[]> {
+  const db = getDb();
+  const profile = await getProfileOrThrow(userId);
+
+  const pastRows = await db
+    .select({
+      dishId: orderItems.dishId,
+      dishName: orderItems.dishNameSnapshot,
+      unitPrice: orderItems.unitPrice,
+      restaurantId: restaurants.id,
+      restaurantName: restaurants.name,
+      city: restaurants.city,
+      isOpen: restaurants.isOpen,
+      vegType: dishes.vegType,
+      jainFriendly: dishes.jainFriendly,
+      allergens: dishes.allergens,
+    })
+    .from(orderItems)
+    .innerJoin(orders, eq(orderItems.orderId, orders.id))
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .innerJoin(dishes, eq(orderItems.dishId, dishes.id))
+    .where(eq(orders.userId, userId));
+
+  const counts = new Map<string, UsualDishSummary>();
+  for (const row of pastRows) {
+    if (row.city !== profile.city || !row.isOpen) continue;
+    const safety = activeSafetyChecker.evaluateDish({
+      profile,
+      constraints: {},
+      dish: {
+        name: row.dishName,
+        vegType: row.vegType,
+        jainFriendly: row.jainFriendly,
+        allergens: row.allergens,
+      },
+    });
+    if (!safety.safe) continue;
+
+    const existing = counts.get(row.dishId);
+    if (existing) {
+      existing.order_count += 1;
+    } else {
+      counts.set(row.dishId, {
+        dish_id: row.dishId,
+        name: row.dishName,
+        restaurant_id: row.restaurantId,
+        restaurant_name: row.restaurantName,
+        order_count: 1,
+        last_price: row.unitPrice,
+      });
+    }
+  }
+
+  return [...counts.values()]
+    .sort((a, b) => b.order_count - a.order_count)
+    .slice(0, 5);
+}

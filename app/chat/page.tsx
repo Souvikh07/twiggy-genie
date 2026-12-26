@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { NavBar } from "@/components/NavBar";
 
@@ -72,25 +73,63 @@ interface ChatMessageItem {
   order?: Record<string, unknown> | null;
 }
 
+interface LiveOrderStatus {
+  order_id: string;
+  status: string;
+  eta_minutes: number;
+  total: number;
+}
+
+interface ContextSuggestion {
+  suggestion_text: string;
+  suggested_prompt: string;
+  weather: { temperature_c: number | null; condition: string; source: string };
+}
+
+interface UsualItem {
+  dish_id: string;
+  name: string;
+  restaurant_name: string;
+  order_count: number;
+}
+
+interface SpeechRecInstance {
+  lang: string;
+  interimResults: boolean;
+  onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
 const SAMPLE_PROMPTS = [
   "Order something spicy under ₹300 that arrives in 30 minutes, no peanuts",
-  "Get me a light lunch under ₹250",
+  "Kuch teekha 300 ke andar bhej do, bina peanut",
+  "Order my usual",
   "Make it two",
-  "Swap it for something less spicy",
 ];
 
 export default function ChatPage() {
+  const router = useRouter();
   const [unauth, setUnauth] = useState(false);
   const [loadingAuth, setLoadingAuth] = useState(true);
   const [threadId, setThreadId] = useState<string | undefined>(undefined);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [cart, setCart] = useState<CartState | null>(null);
   const [activePreview, setActivePreview] = useState<PreviewCardData | null>(null);
+  const [liveOrder, setLiveOrder] = useState<LiveOrderStatus | null>(null);
+  const [suggestion, setSuggestion] = useState<ContextSuggestion | null>(null);
+  const [usuals, setUsuals] = useState<UsualItem[]>([]);
+  const [voiceOut, setVoiceOut] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const msgSeqRef = useRef(0);
+  const sseRef = useRef<EventSource | null>(null);
 
   const fetchCart = useCallback(async () => {
     const res = await fetch("/api/cart", { cache: "no-store" });
@@ -107,17 +146,107 @@ export default function ChatPage() {
   useEffect(() => {
     fetch("/api/auth/me", { cache: "no-store" })
       .then((res) => {
-        if (res.status === 401) setUnauth(true);
+        if (res.status === 401) {
+          setUnauth(true);
+          return;
+        }
+        void fetch("/api/suggestions", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.suggestion) setSuggestion(d.suggestion);
+          })
+          .catch(() => {});
+        void fetch("/api/orders/usual", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d?.usuals) setUsuals(d.usuals);
+          })
+          .catch(() => {});
       })
       .finally(() => {
         setLoadingAuth(false);
-        fetchCart();
+        void fetchCart();
       });
+
+    return () => {
+      sseRef.current?.close();
+    };
   }, [fetchCart]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [messages, liveOrder]);
+
+  function startOrderSse(orderId: string) {
+    sseRef.current?.close();
+    const es = new EventSource(`/api/orders/${orderId}/stream`);
+    sseRef.current = es;
+    es.addEventListener("status", (event) => {
+      try {
+        const data = JSON.parse((event as MessageEvent<string>).data) as LiveOrderStatus;
+        setLiveOrder(data);
+        if (data.status === "DELIVERED" || data.status === "CANCELLED") {
+          es.close();
+        }
+      } catch {
+        // ignore parse errors
+      }
+    });
+  }
+
+  function speakText(text: string) {
+    if (!voiceOut || typeof window === "undefined" || !("speechSynthesis" in window)) {
+      return;
+    }
+    try {
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "en-IN";
+      window.speechSynthesis.speak(utter);
+    } catch {
+      // text fallback already visible
+    }
+  }
+
+  function handleVoiceInput() {
+    if (typeof window === "undefined") return;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
+    };
+    const Rec = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (!Rec) {
+      setVoiceNotice("Browser SpeechRecognition unavailable — please type your request below.");
+      return;
+    }
+    setVoiceNotice(null);
+    const rec = new Rec();
+    rec.lang = "en-IN";
+    rec.interimResults = false;
+    setListening(true);
+    rec.onresult = (ev) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript ?? "";
+      if (transcript) {
+        setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      }
+    };
+    rec.onerror = () => {
+      setListening(false);
+      setVoiceNotice("Voice capture error — using text fallback.");
+    };
+    rec.onend = () => {
+      setListening(false);
+    };
+    rec.start();
+  }
+
+  async function handleStartGroupOrder() {
+    const res = await fetch("/api/group", { method: "POST" });
+    if (res.ok) {
+      const data = (await res.json()) as { group: { share_code: string } };
+      router.push(`/group/${data.group.share_code}`);
+    }
+  }
 
   async function sendTurn(text: string, opts?: { confirmOrder?: boolean }) {
     if (sending) return;
@@ -139,6 +268,8 @@ export default function ChatPage() {
       { id: assistantId, role: "assistant", content: "", trace: [] },
     ]);
     if (!opts?.confirmOrder) setInput("");
+
+    let fullAssistantText = "";
 
     try {
       const res = await fetch("/api/chat", {
@@ -216,6 +347,7 @@ export default function ChatPage() {
               })
             );
           } else if (ev.type === "text_delta" && typeof ev.delta === "string") {
+            fullAssistantText += ev.delta;
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
@@ -233,6 +365,11 @@ export default function ChatPage() {
             );
           } else if (ev.type === "order") {
             setActivePreview(null);
+            const ord = ev.order as LiveOrderStatus;
+            setLiveOrder(ord);
+            if (ord?.order_id) {
+              startOrderSse(ord.order_id);
+            }
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
@@ -246,6 +383,9 @@ export default function ChatPage() {
             setErrorBanner(ev.message);
           }
         }
+      }
+      if (fullAssistantText) {
+        speakText(fullAssistantText);
       }
       await fetchCart();
     } catch {
@@ -299,31 +439,70 @@ export default function ChatPage() {
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-12">
-            {/* Chat Column */}
             <section className="flex h-[calc(100vh-8.5rem)] flex-col rounded-2xl border border-zinc-200 bg-white shadow-sm lg:col-span-8">
-              <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 px-5 py-3">
                 <div>
                   <h1 className="text-base font-bold text-zinc-900">Genie Assistant</h1>
                   <p className="text-xs text-zinc-500">
-                    Connected to <code className="rounded bg-zinc-100 px-1">/mcp</code> with your Bearer token
+                    Connected to <code className="rounded bg-zinc-100 px-1">/mcp</code> • English &amp; Hinglish
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setThreadId(undefined);
-                    setMessages([]);
-                    setActivePreview(null);
-                  }}
-                  className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
-                >
-                  New Chat
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setVoiceOut((v) => !v)}
+                    className={`rounded-lg border px-2.5 py-1 text-xs font-medium ${
+                      voiceOut
+                        ? "border-orange-500 bg-orange-50 text-orange-800"
+                        : "border-zinc-200 text-zinc-600 hover:bg-zinc-50"
+                    }`}
+                  >
+                    {voiceOut ? "Voice Out: ON" : "Voice Out: OFF"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleStartGroupOrder}
+                    className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                  >
+                    Group Order Link
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setThreadId(undefined);
+                      setMessages([]);
+                      setActivePreview(null);
+                      setLiveOrder(null);
+                      sseRef.current?.close();
+                    }}
+                    className="rounded-lg border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-50"
+                  >
+                    New Chat
+                  </button>
+                </div>
               </div>
+
+              {suggestion && (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-sky-50/70 px-5 py-2 text-xs text-sky-950">
+                  <span>{suggestion.suggestion_text}</span>
+                  <button
+                    type="button"
+                    onClick={() => sendTurn(suggestion.suggested_prompt)}
+                    className="rounded-md bg-sky-700 px-2.5 py-1 font-medium text-white hover:bg-sky-800"
+                  >
+                    Try suggestion
+                  </button>
+                </div>
+              )}
 
               {errorBanner && (
                 <div className="border-b border-amber-200 bg-amber-50 px-5 py-2 text-xs text-amber-900">
                   {errorBanner}
+                </div>
+              )}
+              {voiceNotice && (
+                <div className="border-b border-zinc-200 bg-zinc-50 px-5 py-1.5 text-xs text-zinc-600">
+                  {voiceNotice}
                 </div>
               )}
 
@@ -331,7 +510,7 @@ export default function ChatPage() {
                 {messages.length === 0 && (
                   <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50 p-5">
                     <p className="text-sm font-medium text-zinc-800">
-                      Try asking Genie naturally:
+                      Try asking Genie naturally (English or Hinglish):
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {SAMPLE_PROMPTS.map((p) => (
@@ -345,6 +524,25 @@ export default function ChatPage() {
                         </button>
                       ))}
                     </div>
+                    {usuals.length > 0 && (
+                      <div className="mt-4 border-t border-zinc-200 pt-3">
+                        <p className="text-xs font-semibold text-zinc-600">
+                          Your usuals:
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-2">
+                          {usuals.map((u) => (
+                            <button
+                              key={u.dish_id}
+                              type="button"
+                              onClick={() => sendTurn(`Order my usual ${u.name}`)}
+                              className="rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-medium text-orange-900 hover:bg-orange-100"
+                            >
+                              {u.name} ({u.restaurant_name})
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -440,6 +638,26 @@ export default function ChatPage() {
                     )}
                   </div>
                 ))}
+
+                {liveOrder && (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+                    <div className="flex items-center justify-between font-semibold">
+                      <span>
+                        Live Order Tracker (SSE): {liveOrder.order_id}
+                      </span>
+                      <span className="rounded bg-emerald-700 px-2 py-0.5 text-[10px] text-white">
+                        {liveOrder.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px]">
+                      Total ₹{liveOrder.total} • ETA {liveOrder.eta_minutes} min •{" "}
+                      <Link href="/orders" className="underline">
+                        Manage / Cancel in Orders
+                      </Link>
+                    </p>
+                  </div>
+                )}
+
                 <div ref={endRef} />
               </div>
 
@@ -465,14 +683,26 @@ export default function ChatPage() {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  sendTurn(input);
+                  void sendTurn(input);
                 }}
                 className="flex gap-2 border-t border-zinc-200 p-4"
               >
+                <button
+                  type="button"
+                  onClick={handleVoiceInput}
+                  title="Voice input (Web Speech API)"
+                  className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                    listening
+                      ? "border-red-500 bg-red-50 text-red-700"
+                      : "border-zinc-300 text-zinc-700 hover:bg-zinc-50"
+                  }`}
+                >
+                  {listening ? "Listening..." : "Mic"}
+                </button>
                 <input
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder="Ask Genie to find food, swap a dish, or confirm..."
+                  placeholder="Ask Genie (English or Hinglish)..."
                   className="flex-1 rounded-xl border border-zinc-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
                 />
                 <button
