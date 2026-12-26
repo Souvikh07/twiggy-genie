@@ -22,3 +22,13 @@ All eval runs are scored deterministically in code against `data/intents.json`, 
 3. **Intent #13 (`"a dessert under 150"`, Bengaluru, veg, no `tree_nut`)** — scored `FAIL | NO_ORDER` (1 tool call)
    - **Cause:** Either `query: "dessert"` was not mapped to `category: "dessert"`, or the model stopped after `search_restaurants` instead of picking the top-rated safe dessert (`Fruit Custard` / `Gulab Jamun` at `R007`) and generating a preview.
    - **Fix:** Inferred `category = "dessert"` when `query` is `"dessert"` / `"desserts"` in `lib/services/commerce.ts`, and strengthened the "act decisively with `add_to_cart` + `preview_order`" rule in `lib/agent/genie.ts`.
+
+---
+
+## Run 2 — Post-Fix Verification (2026-12-26)
+- **Target:** `https://twiggy-genie-chi-nine.vercel.app`
+- **Model:** `google/gemini-3.5-flash-lite`
+- **Score:** `40 / 40` passed (**100.0%**), **0 constraint violations**
+- **Latency / Cost:** p50 `21,438 ms`, p95 `33,129 ms`, avg tool calls `3.00`, total cost `$0.068441` (664,860 input / 4,879 output tokens)
+- **Outcome:** All 7 previously failing intents (`#5`, `#9`, `#13`, `#16`, `#23`, `#30`, `#37`) passed cleanly after the fixes.
+
