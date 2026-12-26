@@ -1,9 +1,10 @@
 import { Pool } from "@neondatabase/serverless";
 import { drizzle, type NeonDatabase } from "drizzle-orm/neon-serverless";
 import { sql } from "drizzle-orm";
+import * as schema from "./schema";
 
 let cachedPool: Pool | null = null;
-let cachedDb: NeonDatabase<Record<string, never>> | null = null;
+let cachedDb: NeonDatabase<typeof schema> | null = null;
 
 export function getPool(): Pool | null {
   const connectionString = process.env.DATABASE_URL;
@@ -16,13 +17,13 @@ export function getPool(): Pool | null {
   return cachedPool;
 }
 
-export function getDb(): NeonDatabase<Record<string, never>> {
+export function getDb(): NeonDatabase<typeof schema> {
   if (!cachedDb) {
     const pool = getPool();
     if (!pool) {
       throw new Error("DATABASE_URL is not configured");
     }
-    cachedDb = drizzle({ client: pool });
+    cachedDb = drizzle({ client: pool, schema });
   }
   return cachedDb;
 }
@@ -48,3 +49,5 @@ export async function checkDbHealth(): Promise<{
     };
   }
 }
+
+export { schema };
