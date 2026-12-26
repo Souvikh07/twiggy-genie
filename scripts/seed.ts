@@ -1,9 +1,11 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { sql } from "drizzle-orm";
+import { sql, eq } from "drizzle-orm";
 import { getDb, getPool } from "../lib/db";
-import { dishes, restaurants } from "../lib/db/schema";
+import { carts, dishes, profiles, restaurants, users } from "../lib/db/schema";
+import { hashPassword } from "../lib/auth/crypto";
+import { defaultAddressForCity, type ValidCity, type ValidDiet } from "../lib/domain/cities";
 import { deriveDishCategory } from "../lib/domain/catalog";
 
 interface RawRestaurant {
@@ -139,6 +141,88 @@ async function seed() {
     throw new Error(
       `Unexpected counts after seed: restaurants=${restaurantCount}, dishes=${dishCount}`
     );
+  }
+
+  // Idempotently seed 4 demo accounts (one per diet)
+  const demoUsers: Array<{
+    email: string;
+    name: string;
+    city: ValidCity;
+    diet: ValidDiet;
+    allergens: string[];
+    budget: number;
+  }> = [
+    {
+      email: "veg@twiggy.demo",
+      name: "Demo Veg",
+      city: "Bengaluru",
+      diet: "veg",
+      allergens: ["peanut"],
+      budget: 500,
+    },
+    {
+      email: "jain@twiggy.demo",
+      name: "Demo Jain",
+      city: "Mumbai",
+      diet: "jain",
+      allergens: ["gluten"],
+      budget: 500,
+    },
+    {
+      email: "egg@twiggy.demo",
+      name: "Demo Eggetarian",
+      city: "Chennai",
+      diet: "eggetarian",
+      allergens: [],
+      budget: 600,
+    },
+    {
+      email: "nonveg@twiggy.demo",
+      name: "Demo Non-Veg",
+      city: "Hyderabad",
+      diet: "nonveg",
+      allergens: [],
+      budget: 800,
+    },
+  ];
+
+  const demoPasswordHash = await hashPassword("DemoUser123!");
+  for (const demo of demoUsers) {
+    const [existing] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, demo.email))
+      .limit(1);
+
+    if (!existing) {
+      const addr = defaultAddressForCity(demo.city);
+      const [created] = await db
+        .insert(users)
+        .values({
+          email: demo.email,
+          passwordHash: demoPasswordHash,
+          name: demo.name,
+          isEval: false,
+        })
+        .returning({ id: users.id });
+
+      await db.insert(profiles).values({
+        userId: created.id,
+        city: demo.city,
+        addressText: addr.text,
+        addressLat: addr.lat,
+        addressLng: addr.lng,
+        diet: demo.diet,
+        allergens: demo.allergens,
+        defaultBudget: demo.budget,
+      });
+
+      await db.insert(carts).values({
+        userId: created.id,
+        version: 1,
+        constraints: {},
+      });
+    }
   }
 }
 
