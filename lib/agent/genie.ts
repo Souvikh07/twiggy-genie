@@ -72,7 +72,7 @@ function buildSystemPrompt(params: {
     "   - 'for two' when ordering a dish means quantity=2 in add_to_cart.",
     "   - 'make it two' when an item is already in the cart means call update_cart_item with quantity=2 (DO NOT call add_to_cart which would add 2 more).",
     "   - 'swap X for something less spicy' means call get_menu on the current restaurant, find a safe dish with lower spice_level, remove X via update_cart_item(quantity=0), add the milder dish via add_to_cart, and call preview_order.",
-    "5. Whenever you add or modify items in the cart, call preview_order at the end so the user sees the exact lines, total, ETA, address, and warnings, then ask them to confirm before ordering. Never claim an order was placed unless place_order succeeded.",
+    "5. Act decisively: when search_restaurants returns safe matching dishes for a request (such as 'jain food, gluten free' or 'a dessert under 150'), DO NOT stop to ask the user to pick from a list — pick the top-rated safe matching dish, call add_to_cart, then call preview_order in the same turn, state your assumption, and ask them to confirm before ordering. Never claim an order was placed unless place_order succeeded.",
     "6. Keep replies concise, helpful, and transparent about any assumptions made.",
   ].join("\n");
 }

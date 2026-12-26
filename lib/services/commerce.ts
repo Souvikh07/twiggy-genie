@@ -274,9 +274,52 @@ export async function searchRestaurants(
     .from(restaurants)
     .where(eq(restaurants.city, profile.city));
 
-  const queryLower = filters.query?.trim().toLowerCase();
+  const rawQueryLower = filters.query?.trim().toLowerCase();
+  const STOP_WORDS = new Set([
+    "jain",
+    "veg",
+    "vegetarian",
+    "nonveg",
+    "eggetarian",
+    "gluten",
+    "dairy",
+    "soy",
+    "soya",
+    "peanut",
+    "peanuts",
+    "nut",
+    "nuts",
+    "free",
+    "without",
+    "no",
+    "food",
+    "dish",
+    "dishes",
+    "meal",
+    "lunch",
+    "dinner",
+    "breakfast",
+    "snack",
+    "snacks",
+    "something",
+    "anything",
+    "light",
+    "spicy",
+    "mild",
+    "under",
+    "below",
+  ]);
+  const queryTokens = (rawQueryLower ?? "")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 0 && !STOP_WORDS.has(w));
+  const queryLower = queryTokens.length > 0 ? queryTokens.join(" ") : undefined;
   const cuisineLower = filters.cuisine?.trim().toLowerCase();
-  const categoryLower = filters.category?.trim().toLowerCase();
+  const inferredDessert =
+    queryLower === "dessert" || queryLower === "desserts" ? "dessert" : undefined;
+  const categoryLower =
+    filters.category?.trim().toLowerCase() ?? inferredDessert;
+  const effectiveQuery = inferredDessert ? undefined : queryLower;
 
   const openRestaurants = cityRestaurants.filter((r) => {
     const status = isRestaurantOpenNow({
@@ -326,7 +369,9 @@ export async function searchRestaurants(
       userLng: profile.addressLng,
     });
 
-    const rNameMatches = queryLower ? r.name.toLowerCase().includes(queryLower) : false;
+    const rNameMatches = effectiveQuery
+      ? r.name.toLowerCase().includes(effectiveQuery)
+      : false;
     const rDishes = dishesByRest.get(r.id) ?? [];
 
     const matchingDishes: SafeDishItem[] = [];
@@ -344,10 +389,10 @@ export async function searchRestaurants(
       if (filters.min_spice !== undefined && d.spiceLevel < filters.min_spice) continue;
       if (filters.max_spice !== undefined && d.spiceLevel > filters.max_spice) continue;
       if (
-        queryLower &&
+        effectiveQuery &&
         !rNameMatches &&
-        !d.name.toLowerCase().includes(queryLower) &&
-        !r.cuisine.toLowerCase().includes(queryLower)
+        !d.name.toLowerCase().includes(effectiveQuery) &&
+        !r.cuisine.toLowerCase().includes(effectiveQuery)
       ) {
         continue;
       }

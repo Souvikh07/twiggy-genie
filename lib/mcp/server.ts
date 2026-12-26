@@ -155,7 +155,7 @@ export function registerTwiggyMcpTools(server: McpServer): void {
     {
       title: "Search Restaurants & Safe Dishes",
       description:
-        "Search open restaurants and safe dishes in the user's delivery city. Results are automatically filtered for the user's diet, profile allergens, and ETA/price limits. Use this first when discovering food options.",
+        "Search open restaurants and safe dishes in the user's delivery city. Automatically filters for the user's diet, profile allergens, and ETA/price limits. Do NOT put dietary words (like 'jain', 'veg', 'gluten free') in query; pass category='dessert' for desserts.",
       inputSchema: z.object({
         query: z.string().optional().describe("Dish, cuisine, or restaurant name query"),
         cuisine: z.string().optional().describe("Cuisine filter e.g. South Indian, Biryani, Chinese"),
