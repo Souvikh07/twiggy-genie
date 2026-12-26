@@ -22,6 +22,10 @@ import {
   computeOrderStatus,
   type OrderStatus,
 } from "@/lib/domain/order-lifecycle";
+import {
+  checkCart as guardrailCheckCart,
+  evaluateDishSafety as guardrailEvaluateDishSafety,
+} from "@/lib/guardrails";
 
 export interface SearchFilters {
   query?: string;
@@ -184,89 +188,8 @@ export interface DishSafetyChecker {
 }
 
 const defaultSafetyChecker: DishSafetyChecker = {
-  evaluateDish({ profile, dish }) {
-    const reasons: string[] = [];
-    if (profile.diet === "veg" && dish.vegType !== "veg") {
-      reasons.push(`Diet '${profile.diet}' excludes '${dish.vegType}' dishes`);
-    } else if (profile.diet === "jain" && (dish.vegType !== "veg" || !dish.jainFriendly)) {
-      reasons.push("Diet 'jain' requires veg and jain_friendly dishes");
-    } else if (profile.diet === "eggetarian" && dish.vegType === "nonveg") {
-      reasons.push("Diet 'eggetarian' excludes nonveg dishes");
-    }
-    const overlap = dish.allergens.filter((a) => profile.allergens.includes(a));
-    if (overlap.length > 0) {
-      reasons.push(`Contains allergen(s): ${overlap.join(", ")}`);
-    }
-    return { safe: reasons.length === 0, reasons, warnings: [] };
-  },
-  checkCart({ profile, constraints, items, etaMinutes }) {
-    for (const item of items) {
-      const check = defaultSafetyChecker.evaluateDish({
-        profile,
-        constraints,
-        dish: item,
-      });
-      if (!check.safe) {
-        const isAllergen = check.reasons.some((r) => r.includes("allergen"));
-        return {
-          ok: false,
-          error: {
-            code: isAllergen ? "ALLERGEN_CONFLICT" : "DIET_CONFLICT",
-            message: `${item.name}: ${check.reasons.join("; ")}`,
-            nextStep: "Remove the conflicting dish or pick a safe alternative.",
-          },
-          warnings: [],
-          requiresHighValueConfirmation: false,
-          requiresOverBudgetConfirmation: false,
-        };
-      }
-    }
-    const total = items.reduce((sum, x) => sum + x.price * x.quantity, 0);
-    if (constraints.maxTotal !== undefined && total > constraints.maxTotal) {
-      return {
-        ok: false,
-        error: {
-          code: "OVER_LIMIT",
-          message: `Cart total ₹${total} exceeds limit ₹${constraints.maxTotal}.`,
-          nextStep: "Reduce quantity or choose a cheaper dish.",
-        },
-        warnings: [],
-        requiresHighValueConfirmation: false,
-        requiresOverBudgetConfirmation: false,
-      };
-    }
-    if (constraints.maxEtaMinutes !== undefined && etaMinutes > constraints.maxEtaMinutes) {
-      return {
-        ok: false,
-        error: {
-          code: "OVER_LIMIT",
-          message: `Estimated delivery ${etaMinutes} min exceeds limit ${constraints.maxEtaMinutes} min.`,
-          nextStep: "Pick a faster dish or restaurant nearby.",
-        },
-        warnings: [],
-        requiresHighValueConfirmation: false,
-        requiresOverBudgetConfirmation: false,
-      };
-    }
-    const requiresHighValueConfirmation = total > 2000;
-    const requiresOverBudgetConfirmation =
-      profile.defaultBudget !== null && total > profile.defaultBudget;
-    const warnings: string[] = [];
-    if (requiresHighValueConfirmation) {
-      warnings.push(`High-value order (₹${total} > ₹2,000) requires a second confirmation.`);
-    }
-    if (requiresOverBudgetConfirmation) {
-      warnings.push(
-        `Order total (₹${total}) exceeds your default budget (₹${profile.defaultBudget}).`
-      );
-    }
-    return {
-      ok: true,
-      warnings,
-      requiresHighValueConfirmation,
-      requiresOverBudgetConfirmation,
-    };
-  },
+  evaluateDish: guardrailEvaluateDishSafety,
+  checkCart: guardrailCheckCart,
 };
 
 let activeSafetyChecker: DishSafetyChecker = defaultSafetyChecker;
