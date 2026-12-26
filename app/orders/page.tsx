@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Clock, MapPin, Package, Plus, XCircle } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 
 interface OrderItem {
@@ -65,8 +66,10 @@ export default function OrdersPage() {
   }
 
   useEffect(() => {
-    loadOrders();
-    const timer = setInterval(loadOrders, 5000);
+    void loadOrders();
+    const timer = setInterval(() => {
+      void loadOrders();
+    }, 5000);
     return () => clearInterval(timer);
   }, []);
 
@@ -89,47 +92,56 @@ export default function OrdersPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf8f5]">
+    <div className="min-h-screen">
       <NavBar />
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-zinc-900">Your Orders</h1>
-            <p className="text-sm text-zinc-600">
-              Live status refreshes automatically (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">
+              <Package className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+                Your Orders
+              </h1>
+              <p className="text-xs text-stone-500">
+                Auto-refreshing every 5s (`PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED`).
+              </p>
+            </div>
           </div>
           <Link
             href="/chat"
-            className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-orange-600/20 transition hover:bg-orange-700"
           >
+            <Plus className="h-4 w-4" />
             New Order in Genie
           </Link>
         </div>
 
         {error && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          <div className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="mt-6 rounded-xl border border-zinc-200 bg-white p-8 text-sm text-zinc-600">
-            Loading orders...
+          <div className="mt-6 space-y-4">
+            <div className="h-44 animate-pulse rounded-3xl border border-stone-200 bg-white/80" />
+            <div className="h-44 animate-pulse rounded-3xl border border-stone-200 bg-white/80" />
           </div>
         ) : unauth ? (
-          <div className="mt-6 rounded-xl border border-zinc-200 bg-white p-8 text-center">
-            <p className="text-sm text-zinc-600">Sign in to view your orders.</p>
+          <div className="mt-6 rounded-3xl border border-stone-200 bg-white p-10 text-center shadow-sm">
+            <p className="text-sm text-stone-600">Sign in to view and track your orders.</p>
             <Link
               href="/login"
-              className="mt-4 inline-block rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white"
+              className="mt-4 inline-block rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white"
             >
               Log in
             </Link>
           </div>
         ) : orders.length === 0 ? (
-          <div className="mt-6 rounded-xl border border-zinc-200 bg-white p-8 text-center text-sm text-zinc-600">
-            No orders placed yet. Ask Genie to order something!
+          <div className="mt-6 rounded-3xl border border-dashed border-stone-300 bg-white/70 p-10 text-center text-sm text-stone-600">
+            No orders placed yet. Open Genie Chat to place your first safe order!
           </div>
         ) : (
           <div className="mt-6 space-y-4">
@@ -138,42 +150,56 @@ export default function OrdersPage() {
               return (
                 <div
                   key={order.order_id}
-                  className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm"
+                  className="animate-fade-up rounded-3xl border border-stone-200/90 bg-white p-6 shadow-sm transition hover:shadow-md"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-sm font-bold text-zinc-900">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-sm font-bold text-stone-900">
                           {order.order_id}
                         </span>
                         <span
-                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                             order.status === "CANCELLED"
-                              ? "bg-red-100 text-red-700"
+                              ? "bg-rose-100 text-rose-700"
                               : order.status === "DELIVERED"
                                 ? "bg-emerald-100 text-emerald-800"
                                 : "bg-orange-100 text-orange-800"
                           }`}
                         >
-                          {order.status}
+                          {order.status.replace(/_/g, " ")}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm font-medium text-zinc-800">
-                        {order.restaurant.name} • {order.restaurant.cuisine} ({order.restaurant.city})
+                      <p className="mt-1.5 text-sm font-semibold text-stone-900">
+                        {order.restaurant.name}{" "}
+                        <span className="font-normal text-stone-500">
+                          • {order.restaurant.cuisine} ({order.restaurant.city})
+                        </span>
                       </p>
-                      <p className="text-xs text-zinc-500">
-                        Delivering to {order.address.text} • ETA {order.eta_minutes} min
-                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-stone-500">
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="h-3.5 w-3.5 text-orange-600" />
+                          {order.address.text}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5 text-stone-400" />
+                          ETA {order.eta_minutes} min
+                        </span>
+                      </div>
                     </div>
+
                     <div className="text-right">
-                      <div className="text-lg font-bold text-zinc-900">₹{order.total}</div>
+                      <div className="text-xl font-extrabold text-stone-900">
+                        ₹{order.total}
+                      </div>
                       {order.can_cancel && (
                         <button
                           type="button"
                           disabled={busyId === order.order_id}
                           onClick={() => handleCancel(order.order_id)}
-                          className="mt-2 rounded-lg border border-red-300 px-3 py-1 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          className="mt-2 inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
                         >
+                          <XCircle className="h-3.5 w-3.5" />
                           {busyId === order.order_id ? "Cancelling..." : "Cancel Order"}
                         </button>
                       )}
@@ -181,15 +207,19 @@ export default function OrdersPage() {
                   </div>
 
                   {order.status !== "CANCELLED" && (
-                    <div className="mt-4 grid grid-cols-5 gap-1.5">
+                    <div className="mt-5 grid grid-cols-5 gap-2">
                       {STEPS.map((step, idx) => (
                         <div key={step} className="text-center">
                           <div
-                            className={`h-1.5 rounded-full ${
-                              idx <= stepIdx ? "bg-orange-600" : "bg-zinc-200"
+                            className={`h-2 rounded-full transition-all duration-300 ${
+                              idx <= stepIdx ? "bg-orange-600" : "bg-stone-200"
                             }`}
                           />
-                          <div className="mt-1 text-[10px] font-medium text-zinc-500">
+                          <div
+                            className={`mt-1.5 text-[10px] font-semibold ${
+                              idx <= stepIdx ? "text-stone-800" : "text-stone-400"
+                            }`}
+                          >
                             {step.replace(/_/g, " ")}
                           </div>
                         </div>
@@ -197,13 +227,18 @@ export default function OrdersPage() {
                     </div>
                   )}
 
-                  <ul className="mt-4 divide-y divide-zinc-100 border-t border-zinc-100 pt-2 text-xs text-zinc-700">
+                  <ul className="mt-4 divide-y divide-stone-100 border-t border-stone-100 pt-2.5 text-xs text-stone-700">
                     {order.items.map((item) => (
                       <li key={item.dish_id} className="flex justify-between py-1.5">
                         <span>
-                          {item.quantity}× {item.name}
+                          <span className="font-semibold text-stone-900">
+                            {item.quantity}×
+                          </span>{" "}
+                          {item.name}
                         </span>
-                        <span className="font-medium">₹{item.line_total}</span>
+                        <span className="font-semibold text-stone-900">
+                          ₹{item.line_total}
+                        </span>
                       </li>
                     ))}
                   </ul>

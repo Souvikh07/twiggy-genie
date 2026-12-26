@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ArrowRight, UserPlus } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
@@ -70,48 +71,71 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf8f5]">
+    <div className="min-h-screen">
       <NavBar />
-      <main className="mx-auto max-w-lg px-4 py-12">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm">
-          <h1 className="text-2xl font-bold text-zinc-900">Create your account</h1>
-          <p className="mt-1 text-sm text-zinc-600">
-            Your diet, allergens, and city are enforced across Genie and MCP.
+      <main className="mx-auto max-w-lg px-4 py-10">
+        <div className="animate-fade-up rounded-3xl border border-stone-200/90 bg-white p-8 shadow-xl shadow-stone-900/5">
+          <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+            <UserPlus className="h-5 w-5" />
+          </div>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-stone-900">
+            Create your account
+          </h1>
+          <p className="mt-1 text-sm text-stone-600">
+            Your diet, allergens, and city are strictly enforced in code across Genie and MCP.
           </p>
 
           {error && (
-            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
               {error}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-zinc-700">Name</label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Aarav"
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-              />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                  Name
+                </label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Aarav"
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                  Soft Budget (₹)
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  value={budget}
+                  onChange={(e) => setBudget(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/15"
+                />
+              </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">Email</label>
+              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                Email
+              </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/15"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
-                Password (min 8 characters)
+              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                Password (min 8 chars)
               </label>
               <input
                 type="password"
@@ -119,17 +143,19 @@ export default function SignupPage() {
                 minLength={8}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/15"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-sm font-medium text-zinc-700">City</label>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                  City
+                </label>
                 <select
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 >
                   {CITIES.map((c) => (
                     <option key={c} value={c}>
@@ -139,11 +165,13 @@ export default function SignupPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-sm font-medium text-zinc-700">Diet</label>
+                <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                  Diet
+                </label>
                 <select
                   value={diet}
                   onChange={(e) => setDiet(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                  className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 >
                   {DIETS.map((d) => (
                     <option key={d} value={d}>
@@ -155,52 +183,46 @@ export default function SignupPage() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-zinc-700">
+              <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
                 Allergens to block
               </label>
               <div className="mt-2 flex flex-wrap gap-2">
-                {ALLERGENS.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    onClick={() => toggleAllergen(a)}
-                    className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                      allergens.includes(a)
-                        ? "border-red-600 bg-red-600 text-white"
-                        : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
-                    }`}
-                  >
-                    {a}
-                  </button>
-                ))}
+                {ALLERGENS.map((a) => {
+                  const selected = allergens.includes(a);
+                  return (
+                    <button
+                      key={a}
+                      type="button"
+                      onClick={() => toggleAllergen(a)}
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                        selected
+                          ? "border-rose-600 bg-rose-600 text-white shadow-sm"
+                          : "border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100"
+                      }`}
+                    >
+                      {selected ? `✕ ${a}` : a}
+                    </button>
+                  );
+                })}
               </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-zinc-700">
-                Default soft budget (₹, optional)
-              </label>
-              <input
-                type="number"
-                min={50}
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
-              />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full rounded-lg bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-orange-600/20 transition hover:bg-orange-700 disabled:opacity-50"
             >
               {loading ? "Creating account..." : "Create account & open Genie"}
+              <ArrowRight className="h-4 w-4" />
             </button>
           </form>
 
-          <p className="mt-4 text-center text-sm text-zinc-600">
+          <p className="mt-5 text-center text-sm text-stone-600">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-orange-600 hover:underline">
+            <Link
+              href="/login"
+              className="font-semibold text-orange-600 hover:text-orange-700 hover:underline"
+            >
               Log in
             </Link>
           </p>

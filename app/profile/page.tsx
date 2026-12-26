@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Check, Copy, KeyRound, MapPin, ShieldCheck, Trash2 } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
@@ -47,6 +48,7 @@ export default function ProfilePage() {
   const [tokens, setTokens] = useState<ApiTokenItem[]>([]);
   const [tokenLabel, setTokenLabel] = useState("Cursor / MCP Inspector");
   const [createdSecret, setCreatedSecret] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [tokenBusy, setTokenBusy] = useState(false);
 
   async function loadAll() {
@@ -119,7 +121,7 @@ export default function ProfilePage() {
       setAddressText(p.address.text);
       setLat(String(p.address.lat));
       setLng(String(p.address.lng));
-      setMessage("Profile saved! Any pending order confirmations were refreshed.");
+      setMessage("Profile saved! Pending order confirmations were safely refreshed.");
     } catch {
       setError("Network error while saving profile.");
     } finally {
@@ -130,6 +132,7 @@ export default function ProfilePage() {
   async function handleCreateToken() {
     setTokenBusy(true);
     setCreatedSecret(null);
+    setCopied(false);
     try {
       const res = await fetch("/api/tokens", {
         method: "POST",
@@ -146,6 +149,13 @@ export default function ProfilePage() {
     }
   }
 
+  async function handleCopyToken() {
+    if (!createdSecret) return;
+    await navigator.clipboard.writeText(createdSecret);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
   async function handleRevokeToken(id: string) {
     setTokenBusy(true);
     try {
@@ -159,63 +169,76 @@ export default function ProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#faf8f5]">
+    <div className="min-h-screen">
       <NavBar />
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
         {loading ? (
-          <div className="rounded-xl border border-zinc-200 bg-white p-8 text-sm text-zinc-600">
-            Loading profile...
+          <div className="grid gap-6 lg:grid-cols-2">
+            <div className="h-96 animate-pulse rounded-3xl border border-stone-200 bg-white/80" />
+            <div className="h-96 animate-pulse rounded-3xl border border-stone-200 bg-white/80" />
           </div>
         ) : unauth ? (
-          <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
-            <h1 className="text-xl font-bold text-zinc-900">Sign in required</h1>
-            <p className="mt-2 text-sm text-zinc-600">
+          <div className="mx-auto max-w-md rounded-3xl border border-stone-200 bg-white p-8 text-center shadow-sm">
+            <h1 className="text-xl font-bold text-stone-900">Sign in required</h1>
+            <p className="mt-2 text-sm text-stone-600">
               Please log in to configure your delivery profile and MCP Bearer tokens.
             </p>
             <Link
               href="/login"
-              className="mt-4 inline-block rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white"
+              className="mt-5 inline-block rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
             >
               Go to Login
             </Link>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-              <h1 className="text-xl font-bold text-zinc-900">
-                Delivery &amp; Dietary Profile
-              </h1>
-              <p className="mt-1 text-xs text-zinc-500">
-                Changing city resets coordinates to the city centroid unless custom lat/lng are set.
-              </p>
+          <div className="animate-fade-up grid gap-6 lg:grid-cols-2">
+            <section className="rounded-3xl border border-stone-200/90 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2.5">
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+                  <MapPin className="h-4 w-4" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-bold text-stone-900">
+                    Delivery &amp; Dietary Profile
+                  </h1>
+                  <p className="text-xs text-stone-500">
+                    Switching city resets coordinates to the city&apos;s restaurant centroid.
+                  </p>
+                </div>
+              </div>
 
               {message && (
-                <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">
+                  <ShieldCheck className="h-4 w-4 shrink-0" />
                   {message}
                 </div>
               )}
               {error && (
-                <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800">
                   {error}
                 </div>
               )}
 
-              <form onSubmit={handleSaveProfile} className="mt-4 space-y-4">
+              <form onSubmit={handleSaveProfile} className="mt-5 space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700">Name</label>
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                    Name
+                  </label>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700">City</label>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                      City
+                    </label>
                     <select
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                     >
                       {CITIES.map((c) => (
                         <option key={c} value={c}>
@@ -225,11 +248,13 @@ export default function ProfilePage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700">Diet</label>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                      Diet
+                    </label>
                     <select
                       value={diet}
                       onChange={(e) => setDiet(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-xl border border-stone-300 bg-white px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                     >
                       {DIETS.map((d) => (
                         <option key={d} value={d}>
@@ -241,59 +266,66 @@ export default function ProfilePage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700">
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
                     Address
                   </label>
                   <input
                     value={addressText}
                     onChange={(e) => setAddressText(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700">Lat</label>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                      Latitude
+                    </label>
                     <input
                       value={lat}
                       onChange={(e) => setLat(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs focus:border-orange-500 focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-zinc-700">Lng</label>
+                    <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                      Longitude
+                    </label>
                     <input
                       value={lng}
                       onChange={(e) => setLng(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                      className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 font-mono text-xs focus:border-orange-500 focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700">
-                    Allergens (including untracked fish/sesame name-guard)
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
+                    Allergens (including untracked fish/sesame guard)
                   </label>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {COMMON_ALLERGENS.map((a) => (
-                      <button
-                        key={a}
-                        type="button"
-                        onClick={() => toggleAllergen(a)}
-                        className={`rounded-full border px-2.5 py-1 text-xs font-medium ${
-                          allergens.includes(a)
-                            ? "border-red-600 bg-red-600 text-white"
-                            : "border-zinc-300 bg-white text-zinc-700"
-                        }`}
-                      >
-                        {a}
-                      </button>
-                    ))}
+                    {COMMON_ALLERGENS.map((a) => {
+                      const active = allergens.includes(a);
+                      return (
+                        <button
+                          key={a}
+                          type="button"
+                          onClick={() => toggleAllergen(a)}
+                          className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                            active
+                              ? "border-rose-600 bg-rose-600 text-white"
+                              : "border-stone-300 bg-stone-50 text-stone-700 hover:bg-stone-100"
+                          }`}
+                        >
+                          {active ? `✕ ${a}` : a}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-700">
+                  <label className="block text-xs font-semibold uppercase tracking-wide text-stone-600">
                     Default soft budget (₹)
                   </label>
                   <input
@@ -301,77 +333,104 @@ export default function ProfilePage() {
                     value={budget}
                     onChange={(e) => setBudget(e.target.value)}
                     placeholder="Optional"
-                    className="mt-1 w-full rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                    className="mt-1.5 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={saving}
-                  className="w-full rounded-lg bg-zinc-900 px-4 py-2 text-sm font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                  className="w-full rounded-xl bg-stone-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-stone-800 disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : "Save Profile"}
+                  {saving ? "Saving changes..." : "Save Profile"}
                 </button>
               </form>
             </section>
 
-            <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-              <h2 className="text-xl font-bold text-zinc-900">MCP Bearer Tokens</h2>
-              <p className="mt-1 text-xs text-zinc-500">
-                Tokens are shown once on creation; only SHA-256 hashes are stored in Postgres.
-              </p>
+            <section className="rounded-3xl border border-stone-200/90 bg-white p-6 shadow-sm sm:p-7">
+              <div className="flex items-center gap-2.5">
+                <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                  <KeyRound className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-stone-900">MCP Bearer Tokens</h2>
+                  <p className="text-xs text-stone-500">
+                    Shown once on creation; only SHA-256 hashes are stored in Postgres.
+                  </p>
+                </div>
+              </div>
 
-              <div className="mt-4 flex gap-2">
+              <div className="mt-5 flex gap-2">
                 <input
                   value={tokenLabel}
                   onChange={(e) => setTokenLabel(e.target.value)}
                   placeholder="Token label"
-                  className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm"
+                  className="flex-1 rounded-xl border border-stone-300 px-3 py-2 text-sm focus:border-orange-500 focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={tokenBusy}
                   onClick={handleCreateToken}
-                  className="rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                  className="rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-700 disabled:opacity-50"
                 >
                   Create Token
                 </button>
               </div>
 
               {createdSecret && (
-                <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
-                  <p className="font-semibold text-amber-900">
-                    Copy your MCP token now — it will not be shown again:
-                  </p>
-                  <code className="mt-1 block break-all rounded bg-white p-2 font-mono text-zinc-900">
+                <div className="animate-fade-up mt-4 rounded-2xl border border-amber-300 bg-amber-50/80 p-3.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-amber-950">
+                      Copy your token now (shown once):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyToken}
+                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 font-semibold text-stone-800 shadow-xs hover:bg-stone-50"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="h-3.5 w-3.5 text-emerald-600" /> Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3.5 w-3.5" /> Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <code className="mt-2 block break-all rounded-xl border border-amber-200 bg-white p-2.5 font-mono text-[11px] text-stone-900">
                     {createdSecret}
                   </code>
                 </div>
               )}
 
-              <div className="mt-5 space-y-2">
+              <div className="mt-5 space-y-2.5">
                 {tokens.length === 0 ? (
-                  <p className="text-xs text-zinc-500">No MCP tokens created yet.</p>
+                  <p className="rounded-2xl border border-dashed border-stone-200 bg-stone-50/60 p-6 text-center text-xs text-stone-500">
+                    No MCP tokens created yet. Mint one to connect Cursor, Claude Desktop, or
+                    MCP Inspector.
+                  </p>
                 ) : (
                   tokens.map((t) => (
                     <div
                       key={t.id}
-                      className="flex items-center justify-between rounded-lg border border-zinc-200 px-3 py-2.5 text-xs"
+                      className="flex items-center justify-between rounded-2xl border border-stone-200 bg-stone-50/50 px-4 py-3 text-xs"
                     >
                       <div>
-                        <div className="font-semibold text-zinc-900">
-                          {t.label}{" "}
+                        <div className="flex items-center gap-2 font-semibold text-stone-900">
+                          <span>{t.label}</span>
                           <span
-                            className={`ml-1 rounded px-1.5 py-0.5 text-[10px] ${
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
                               t.active
                                 ? "bg-emerald-100 text-emerald-800"
-                                : "bg-zinc-200 text-zinc-600"
+                                : "bg-stone-200 text-stone-600"
                             }`}
                           >
                             {t.active ? "ACTIVE" : "REVOKED"}
                           </span>
                         </div>
-                        <div className="mt-0.5 font-mono text-zinc-500">
+                        <div className="mt-0.5 font-mono text-stone-500">
                           {t.prefix}••••••••
                         </div>
                       </div>
@@ -380,8 +439,9 @@ export default function ProfilePage() {
                           type="button"
                           disabled={tokenBusy}
                           onClick={() => handleRevokeToken(t.id)}
-                          className="rounded border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
                         >
+                          <Trash2 className="h-3.5 w-3.5" />
                           Revoke
                         </button>
                       )}
