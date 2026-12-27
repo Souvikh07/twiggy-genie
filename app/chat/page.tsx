@@ -875,16 +875,43 @@ export default function ChatPage() {
                     )}
                   </div>
 
-                  {Object.keys(cart.constraints ?? {}).length > 0 && (
-                    <div className="rounded-xl border border-stone-200 bg-stone-50 p-2.5 text-[11px] text-stone-600">
-                      <span className="font-semibold text-stone-800">
-                        Active guardrails:
-                      </span>{" "}
-                      <span className="font-mono">
-                        {JSON.stringify(cart.constraints)}
-                      </span>
-                    </div>
-                  )}
+                  {Object.keys(cart.constraints ?? {}).length > 0 && (() => {
+                    const c = cart.constraints as {
+                      maxTotal?: number;
+                      maxEtaMinutes?: number;
+                      minSpice?: number;
+                      maxSpice?: number;
+                      vegOnly?: boolean;
+                      jainOnly?: boolean;
+                      excludedAllergens?: string[];
+                    };
+                    const pills: string[] = [];
+                    if (c.maxTotal !== undefined) pills.push(`Max ₹${c.maxTotal}`);
+                    if (c.maxEtaMinutes !== undefined) pills.push(`ETA ≤ ${c.maxEtaMinutes} min`);
+                    if (c.minSpice !== undefined) pills.push(`Spice ≥ ${c.minSpice}`);
+                    if (c.maxSpice !== undefined) pills.push(`Spice ≤ ${c.maxSpice}`);
+                    if (c.vegOnly) pills.push("Veg only");
+                    if (c.jainOnly) pills.push("Jain only");
+                    if (c.excludedAllergens?.length) {
+                      for (const a of c.excludedAllergens) pills.push(`No ${a}`);
+                    }
+                    if (pills.length === 0) return null;
+                    return (
+                      <div className="rounded-xl border border-stone-200 bg-stone-50 p-3 text-[11px] text-stone-600">
+                        <div className="font-semibold text-stone-800">Active guardrails</div>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {pills.map((pill) => (
+                            <span
+                              key={pill}
+                              className="rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-stone-700"
+                            >
+                              {pill}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </aside>
